@@ -1,4 +1,6 @@
-# SyntheticACC_20261122 — ICC-button lateral engage with the radar/ACC module disconnected
+# Radar disconnected — Engageable (2026-11-22)
+
+ICC-button lateral engage with the radar/ACC module disconnected.
 
 Lets the BYD Dolphin port (bumpbump, cam_lka) engage **lateral steering** on the ICC button when
 the radar/ACC module is physically unplugged. **Lateral-only**: openpilot steers; the **driver
