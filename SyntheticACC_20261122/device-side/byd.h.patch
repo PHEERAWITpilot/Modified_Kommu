@@ -1,0 +1,14 @@
+--- a/opendbc_repo/opendbc/safety/modes/byd.h	(stock, md5 3de8397de8dbd99b00d464fca5b39bfc)
++++ b/opendbc_repo/opendbc/safety/modes/byd.h	(patched, md5 f17edd731b77ef22e2ee9dc838e5db84)
+@@ -246,7 +246,10 @@
+       {.msg = {{508, 0, 8, 50U, .ignore_checksum = true, .ignore_counter = true, .ignore_quality_flag = true}, {0}, {0}}},
+       {.msg = {{834, 0, 8, 50U, .ignore_checksum = true, .ignore_counter = true, .ignore_quality_flag = true}, {0}, {0}}},
+       {.msg = {{944, 0, 8, 20U, .ignore_checksum = true, .ignore_counter = true, .ignore_quality_flag = true}, {0}, {0}}},
+-      {.msg = {{813, 0, 8, 50U, .ignore_checksum = true, .ignore_counter = true, .ignore_quality_flag = true}, {0}, {0}}},
++      // 813 (ACC_HUD) commented out of rx_checks: with the radar/ACC module disconnected it never
++      // arrives, which sets safetyRxChecksInvalid -> controlsMismatch -> blocks engage. relax_controls
++      // (below) keeps controls_allowed; the engage grant comes from the ICC button + carstate synth-ACC.
++      // {.msg = {{813, 0, 8, 50U, .ignore_checksum = true, .ignore_counter = true, .ignore_quality_flag = true}, {0}, {0}}},
+     };
+     byd_alt_engage = true;
+     byd_steering_torque_spoof = true;

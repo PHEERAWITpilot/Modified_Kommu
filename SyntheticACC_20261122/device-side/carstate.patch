@@ -1,0 +1,68 @@
+--- a/opendbc_repo/opendbc/car/byd/cam_lka/carstate.py	(stock, md5 77c1692ab516f8b32d4bd6d9017ffd8c)
++++ b/opendbc_repo/opendbc/car/byd/cam_lka/carstate.py	(patched, md5 dc2668dd0d29dbb4d6921b9ecf11c9d3)
+@@ -6,6 +6,7 @@
+ from opendbc.car.byd.cam_lka.bydcan import pack_lkas_hud_status_passthrough
+ from opendbc.car.interfaces import CarStateBase
+ from opendbc.car.byd.values import DBC, CANBUS, HUD_MULTIPLIER, CAR, BYD_OP_LONG_PLATFORMS
++from opendbc.car.byd.synth_acc import SynthAcc, armed_at_boot
+ 
+ ButtonType = car.CarState.ButtonEvent.Type
+ BYD_DISTANCE_TO_PERSONALITY = {
+@@ -41,6 +42,11 @@
+     self.cruise_standstill = False
+     self.standstill_wait = False
+     self.sng_pcm_idle = None
++    # Synthetic-ACC (radar/ACC module disconnected): the one source of truth for the ICC-button
++    # lateral engage. CarController reads synth_armed / synth_engaged off CS (it does not recompute).
++    self.synth = SynthAcc()
++    self.synth_armed = False
++    self.synth_engaged = False
+ 
+   def _select_long_parser(self, cp, cp_cam):
+     if self.CP.carFingerprint in BYD_OP_LONG_PLATFORMS:
+@@ -124,6 +130,18 @@
+     if self.CP.carFingerprint == CAR.BYD_SEAL6:
+       ret.cruiseState.available |= bool(parser_alt.vl["ACC_HUD_ADAS"]["ACC_ON2"])
+ 
++    # Synthetic-ACC: lateral-only engage from the ICC button when armed; no-op (None,None) otherwise.
++    # Engage guard (D + moving + not braking) and disengage (brake/door/belt; NOT gas) live in SynthAcc.
++    synth_av, synth_en = self.synth.update(
++      icc_btn=self.lkas_rdy_btn, brake_pressed=ret.brakePressed,
++      gear_drive=(ret.gearShifter == car.CarState.GearShifter.drive),
++      v_ego=ret.vEgo, standstill=ret.standstill,
++      door_open=ret.doorOpen, belt_unlatched=ret.seatbeltUnlatched)
++    self.synth_armed = synth_av is not None
++    self.synth_engaged = bool(synth_en)
++    if self.synth_armed:
++      ret.cruiseState.available = True
++
+     prev_distance_val = self.distance_val
+     self.distance_val = int(parser_alt.vl["ACC_HUD_ADAS"]["SET_DISTANCE"]) if self.op_long else 1
+     ret.personality = BYD_DISTANCE_TO_PERSONALITY.get(self.distance_val, -1)
+@@ -169,6 +187,10 @@
+     else:
+       ret.cruiseState.enabled = self.is_cruise_latch
+ 
++    # Synthetic-ACC: the ICC-button latch is the engage source when armed (radar disconnected).
++    if self.synth_armed:
++      ret.cruiseState.enabled = self.synth_engaged
++
+     ret.leftBlinker = bool(cp.vl["STALKS"]["LEFT_BLINKER"])
+     ret.rightBlinker = bool(cp.vl["STALKS"]["RIGHT_BLINKER"])
+     ret.genericToggle = bool(cp.vl["STALKS"]["GENERIC_TOGGLE"])
+@@ -207,8 +229,13 @@
+       signals.append(("BSM", 20))
+ 
+     if CP.carFingerprint in (CAR.BYD_SEAL, CAR.BYD_SEALION7, CAR.BYD_SHARK):
+-      signals.append(("ACC_CMD", 50))
+-      signals.append(("ACC_HUD_ADAS", 50))
++      # Synthetic-ACC: with the radar disconnected these never arrive; subscribing them at a fixed
++      # rate makes can_valid False and blocks every engage event. When armed, subscribe rate-unchecked
++      # (nan) so CAN stays valid; the reads in update() still return defaults. armed_at_boot() reads the
++      # persistent config once here, at card start (card is only_onroad, started at boot).
++      _accf = math.nan if armed_at_boot() else 50
++      signals.append(("ACC_CMD", _accf))
++      signals.append(("ACC_HUD_ADAS", _accf))
+ 
+     return CANParser(DBC[CP.carFingerprint]["pt"], signals, CANBUS.main_bus)
+ 
