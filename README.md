@@ -1,6 +1,6 @@
 # Modified_Kommu
 
-Modifications and instrumentation for the Kommu / bukapilot BYD Dolphin port.
+Modifications and instrumentation for the Kommu / bukapilot BYD Dolphin port. https://github.com/kommuai/bukapilot
 
 | Folder | What it holds |
 |---|---|
