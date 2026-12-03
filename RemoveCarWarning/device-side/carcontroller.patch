@@ -1,0 +1,24 @@
+--- a/opendbc_repo/opendbc/car/byd/cam_lka/carcontroller.py	(base acc_inject, md5 78e2d19a48ab9596a06f282f07b9f97b)
++++ b/opendbc_repo/opendbc/car/byd/cam_lka/carcontroller.py	(+radar_keepalive, md5 794eb32e5f3c413e5cdbab67e1ea18ed)
+@@ -64,6 +64,14 @@
+     return []
+ # <<< ACC_INJECT hook <<<
+ 
++# >>> RADAR_KEEPALIVE hook (claude/radar_keepalive) -- continuous radar idle replay to clear dash warning >>>
++try:
++  from opendbc.car.byd.radar_keepalive import radar_keepalive_frames
++except Exception:
++  def radar_keepalive_frames(frame, cc, cs, lat_active):
++    return []
++# <<< RADAR_KEEPALIVE hook <<<
++
+ STEER_LOWPASS_HZ = 2
+ STEER_DT = 0.02
+ MAX_STEER_ANGLE_OFFSET_DEG = 10
+@@ -372,5 +380,6 @@
+     can_sends += bus1_fd_frames(self.frame, CC, CS, lat_active)  # BUS1_FD test hook (claude/bus1_tx)
+     can_sends += radar_replay_frames(self.frame, CC, CS, lat_active)  # RADAR_REPLAY hook (claude/radar_replay)
+     can_sends += acc_cmd_frames(self.frame, CC, CS, lat_active)  # ACC_INJECT hook (claude/acc_inject)
++    can_sends += radar_keepalive_frames(self.frame, CC, CS, lat_active)  # RADAR_KEEPALIVE hook (claude/radar_keepalive)
+     self.frame += 1
+     return new_actuators, can_sends
